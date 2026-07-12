@@ -13,6 +13,9 @@ keystore.properties
 *.keystore
 *.jks
 
+# Build artifacts (published via the GitHub Release, not committed)
+*.apk
+
 # Misc
 *.log
 .DS_Store
