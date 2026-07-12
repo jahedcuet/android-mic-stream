@@ -1,0 +1,82 @@
+name: Build Release APK
+
+on:
+  push:
+    branches:
+      - claude/relaxed-goodall-j1gmtx
+    paths-ignore:
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null || true
+
+      - name: Generate signing keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias micudpstream \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass micudpstream -keypass micudpstream \
+            -dname "CN=Mic UDP Stream, OU=Dev, O=MicUdpStream, L=NA, S=NA, C=NA"
+          cat > keystore.properties <<EOF
+          storeFile=release.keystore
+          storePassword=micudpstream
+          keyAlias=micudpstream
+          keyPassword=micudpstream
+          EOF
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Locate APK
+        id: apk
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "Found APK: $APK"
+          cp "$APK" "MicUdpStream-release.apk"
+          echo "path=MicUdpStream-release.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MicUdpStream-release-apk
+          path: MicUdpStream-release.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Mic UDP Stream v1.0.${{ github.run_number }}
+          body: |
+            Automated release build of the Mic → UDP streaming app.
+
+            Install `MicUdpStream-release.apk` on an Android device
+            (Android 5.0 / API 21 or newer). You may need to allow
+            installation from unknown sources.
+          files: MicUdpStream-release.apk
+          fail_on_unmatched_files: true

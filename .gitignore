@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+
+# Signing (never commit real secrets)
+keystore.properties
+*.keystore
+*.jks
+
+# Misc
+*.log
+.DS_Store
+captures/
